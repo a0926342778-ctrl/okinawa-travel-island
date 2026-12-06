@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#062833">
+  <meta name="description" content="搭船進入 3D 沖繩旅遊島，自由旋轉地圖，探索六處沖繩景點。">
+  <title>沖繩旅遊島｜3D 島嶼散策</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="three.min.js"></script>
+  <script defer src="island.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">◈</span><span>沖繩旅遊島 <small>OKINAWA ISLAND</small></span></div>
+    <div class="top-actions">
+      <button type="button" id="motion" class="quiet" aria-pressed="false">暫停動畫</button>
+      <button type="button" id="leave" class="outlined" hidden>離開島嶼</button>
+    </div>
+  </header>
+  <main>
+    <section id="port" class="port" aria-labelledby="port-title">
+      <div class="port-art" aria-hidden="true"></div>
+      <div class="port-shade" aria-hidden="true"></div>
+      <div class="port-copy">
+        <p class="eyebrow">琉球群島 · 日本</p>
+        <h1 id="port-title">沖繩<br>旅遊島</h1>
+        <p class="intro">搭船到沖繩，從海岸、古城到街市，自由探索六處景點。</p>
+        <button type="button" class="primary" id="enter">搭船登島</button>
+      </div>
+      <div class="port-footer"><span class="port-icon" aria-hidden="true">◉</span> 虛擬旅遊碼頭</div>
+    </section>
+    <section id="world" class="world" aria-labelledby="world-title" hidden>
+      <div class="world-heading">
+        <div>
+          <p class="eyebrow">島嶼散策</p>
+          <h1 id="world-title" tabindex="-1">沖繩全景</h1>
+        </div>
+        <div class="day-toggle" role="group" aria-label="日夜場景">
+          <button type="button" data-time="day" aria-pressed="true">☀ 白天</button>
+          <button type="button" data-time="night" aria-pressed="false">☾ 夜晚</button>
+        </div>
+      </div>
+      <div class="world-layout">
+        <div class="scene-wrap">
+          <div id="scene" class="scene" tabindex="0" aria-label="沖繩立體地圖。拖曳或用方向鍵旋轉，使用加減鍵縮放。">
+            <div id="render" class="render" aria-hidden="true"></div>
+            <div id="pins" class="pins" aria-label="地圖景點"></div>
+            <div class="map-caption" id="map-hint">拖曳旋轉 · 捲動縮放</div>
+          </div>
+          <div class="map-controls" id="map-controls" role="group" aria-label="地圖視角">
+            <button type="button" data-camera="left" aria-label="向左旋轉">⟲</button>
+            <button type="button" data-camera="right" aria-label="向右旋轉">⟳</button>
+            <button type="button" data-camera="closer" aria-label="放大">＋</button>
+            <button type="button" data-camera="farther" aria-label="縮小">−</button>
+            <button type="button" data-camera="home">全島</button>
+          </div>
+        </div>
+        <aside class="guide" id="guide" aria-label="旅遊導覽">
+          <div class="guide-top"><h2>島上景點</h2><span id="progress">已探索 0 / 6</span></div>
+          <div id="details" class="details" hidden></div>
+          <ul class="places" id="places"></ul>
+        </aside>
+      </div>
+      <p class="legend">地景為虛擬示意，景點位置與道路未按實際地理比例繪製。</p>
+    </section>
+    <noscript>請啟用 JavaScript 以探索沖繩旅遊島。</noscript>
+  </main>
+  <div id="arrival" class="arrival" role="status" aria-live="polite"></div>
+</body>
+</html>
