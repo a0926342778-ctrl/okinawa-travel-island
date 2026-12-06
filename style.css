@@ -40,6 +40,8 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
 .intro { max-width: 20rem; color: #e2f6f5; line-height: 1.8; margin: 0 0 1.55rem; font-size: 1.06rem; }
 .primary { min-height: 51px; padding: .65rem 1.55rem; border: 1px solid transparent; border-radius: .65rem; background: var(--aquamarine); color: #07313a; font-weight: 850; box-shadow: 0 9px 30px #052b4266; }
 .primary:hover { background: #9effdf; }
+.port-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.entry-map.outlined { padding: .55rem .78rem; background: #082f3dd9; color: #edfffb; }
 .port-footer { position: absolute; bottom: 1.35rem; left: clamp(1.4rem, 7.2vw, 7rem); font-size: .84rem; color: #d5edf2; }
 .port-icon { color: var(--aquamarine); padding-right: .25rem; }
 .world { max-width: 1670px; margin: auto; padding: 1.45rem clamp(.8rem, 3vw, 3rem) 1.5rem; }
@@ -56,6 +58,10 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
   background: #1c8396; cursor: grab; touch-action: none;
 }
 .scene.dragging { cursor: grabbing; }
+.scene[data-camera="first"] { cursor: crosshair; }
+.scene[data-camera="first"].dragging { cursor: grabbing; }
+.eye-indicator { display: none; position: absolute; top: .7rem; left: .7rem; padding: .3rem .5rem; pointer-events: none; border-radius: .4rem; background: #07313aee; color: #f1fbf6; font-size: .82rem; font-weight: 750; }
+.scene[data-camera="first"] .eye-indicator { display: inline-block; }
 .render, .pins { position: absolute; inset: 0; }
 .render canvas { width: 100%; height: 100%; display: block; }
 .pins { pointer-events: none; }
@@ -79,6 +85,10 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
 .walk-pad button:first-child { grid-column: 2; }
 .walk-pad button:nth-child(2) { grid-column: 1; }
 .walk-pad button:hover, .walk-pad button:active { background: #1f5664; }
+.forward-label { display: none; }
+.scene[data-camera="first"] .walk-pad button:first-child { grid-column: 1 / -1; color: #062833; background: var(--aquamarine); font-weight: 850; }
+.scene[data-camera="first"] .walk-pad button:first-child:hover { background: #adffe8; }
+.scene[data-camera="first"] .forward-label { display: inline; margin-left: .22em; font-size: .94rem; }
 .guide { min-width: 0; border: 1px solid var(--line); border-radius: 1.15rem; background: var(--surface); overflow: clip; }
 .trail-panel { padding: .82rem .85rem .72rem; border-bottom: 1px solid var(--line); }
 .trail-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .25rem .55rem; }

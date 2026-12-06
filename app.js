@@ -17,10 +17,12 @@ const sceneElement = byId("scene");
 const guideElement = byId("guide");
 const leaveButton = byId("leave");
 const enterButton = byId("enter");
+const enterMapButton = byId("enter-map");
 const motionButton = byId("motion");
 const notice = byId("arrival");
 const details = byId("details");
 const followButton = byId("follow");
+const firstPersonButton = byId("first-person");
 const timeButtons = [...document.querySelectorAll("[data-time]")];
 const placeButtons = new Map();
 const pins = new Map();
@@ -160,7 +162,7 @@ function fallback() {
   };
 }
 
-function enterIsland() {
+function enterIsland(mode) {
   if (entered || departing) return;
   entered = true;
   port.hidden = true;
@@ -180,7 +182,7 @@ function enterIsland() {
   map.setNight(night);
   map.resize();
   map.walker?.returnToDock();
-  changeCamera("home");
+  changeCamera(map.walker ? mode : "home");
   map.sail(true);
   window.scrollTo(0, 0);
   byId("world-title").focus({ preventScroll: true });
@@ -207,7 +209,8 @@ async function exitIsland() {
   announce("已回到碼頭，可以再次登島");
 }
 
-enterButton.addEventListener("click", enterIsland);
+enterButton.addEventListener("click", () => enterIsland("first"));
+enterMapButton.addEventListener("click", () => enterIsland("home"));
 leaveButton.addEventListener("click", exitIsland);
 motionButton.addEventListener("click", () => {
   pause = !pause;
@@ -227,7 +230,21 @@ byId("map-controls").addEventListener("click", event => {
 
 function changeCamera(command) {
   if (command === "follow" && followButton.getAttribute("aria-pressed") === "true") command = "home";
-  if (command === "home" || command === "follow") followButton.setAttribute("aria-pressed", String(command === "follow"));
+  if (command === "home" || command === "follow" || command === "first") {
+    const first = command === "first";
+    sceneElement.dataset.camera = command;
+    followButton.setAttribute("aria-pressed", String(command === "follow"));
+    firstPersonButton.setAttribute("aria-pressed", String(first));
+    byId("world-title").textContent = first ? "島上漫步" : "沖繩全景";
+    if (map?.walker) {
+      sceneElement.setAttribute("aria-label", first
+        ? "沖繩第一人稱場景。按住前進走路，拖曳環顧四周，點選步道也可移動。"
+        : "沖繩立體地圖。拖曳轉動視角，使用方向鍵或 WASD 步行。");
+      byId("map-hint").textContent = first
+        ? "按住「前進」走路 · 拖曳看四周 · 點步道移動"
+        : "方向鍵／WASD 步行 · 點步道前往 · 拖曳旋轉";
+    }
+  }
   map?.action(command);
 }
 
@@ -265,6 +282,11 @@ walkPad.addEventListener("click", event => {
 
 byId("stop-trail").addEventListener("click", () => map?.walker?.stop());
 document.addEventListener("keydown", event => {
+  if (event.key === "Home" && event.target === sceneElement && entered && map?.walker) {
+    event.preventDefault();
+    changeCamera("home");
+    return;
+  }
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const direction = directionKeys[key];
   if (direction && entered && !departing && map?.walker && !event.ctrlKey && !event.altKey && !event.metaKey &&

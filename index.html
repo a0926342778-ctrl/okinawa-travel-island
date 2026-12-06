@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#062833">
-  <meta name="description" content="搭船進入 3D 沖繩旅遊島，操控旅人沿著步行路線探索六處沖繩景點。">
+  <meta name="description" content="用第一人稱走進 3D 沖繩旅遊島，從眼睛高度沿著步道探索六處沖繩景點。">
   <title>沖繩旅遊島｜3D 島嶼散策</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="three.min.js"></script>
@@ -27,8 +27,11 @@
       <div class="port-copy">
         <p class="eyebrow">琉球群島 · 日本</p>
         <h1 id="port-title">沖繩<br>旅遊島</h1>
-        <p class="intro">搭船到沖繩，操控旅人沿著步道走訪海岸、古城與街市。</p>
-        <button type="button" class="primary" id="enter">搭船登島</button>
+        <p class="intro">從自己的視角走進沖繩，沿著步道走訪海岸、古城與街市。</p>
+        <div class="port-actions">
+          <button type="button" class="primary" id="enter">以第一人稱登島</button>
+          <button type="button" class="outlined entry-map" id="enter-map">從全島地圖進入</button>
+        </div>
       </div>
       <div class="port-footer"><span class="port-icon" aria-hidden="true">◉</span> 虛擬旅遊碼頭</div>
     </section>
@@ -45,12 +48,13 @@
       </div>
       <div class="world-layout">
         <div class="scene-wrap">
-          <div id="scene" class="scene" tabindex="0" aria-label="沖繩立體地圖。拖曳轉動視角，使用方向鍵或 WASD 步行。">
+          <div id="scene" class="scene" tabindex="0" data-camera="home" aria-label="沖繩立體地圖。拖曳轉動視角，使用方向鍵或 WASD 步行。">
             <div id="render" class="render" aria-hidden="true"></div>
             <div id="pins" class="pins" aria-label="地圖景點"></div>
             <span id="player-pin" class="player-pin" aria-hidden="true" hidden>你</span>
+            <span class="eye-indicator" aria-hidden="true">第一人稱</span>
             <div class="walk-pad" id="walk-pad" role="group" aria-label="旅人步行方向">
-              <button type="button" data-walk="up" aria-label="向前走">↑</button>
+              <button type="button" data-walk="up" aria-label="向前走">↑ <span class="forward-label">前進</span></button>
               <button type="button" data-walk="left" aria-label="向左走">←</button>
               <button type="button" data-walk="down" aria-label="向後走">↓</button>
               <button type="button" data-walk="right" aria-label="向右走">→</button>
@@ -64,6 +68,7 @@
             <button type="button" data-camera="farther" aria-label="縮小">−</button>
             <button type="button" data-camera="home">全島</button>
             <button type="button" data-camera="follow" id="follow" aria-pressed="false">跟隨旅人</button>
+            <button type="button" data-camera="first" id="first-person" aria-pressed="false">第一人稱</button>
           </div>
         </div>
         <aside class="guide" id="guide" aria-label="旅遊導覽">

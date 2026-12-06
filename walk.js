@@ -48,6 +48,13 @@ function createWalk({ T, scene, add, block, orb, cylinder, coast, outerIslet }) 
     walkSurface.receiveShadow = true;
     scene.add(walkSurface);
   }
+  const rampOrigin = positions.get("dock");
+  const rampEnd = positions.get("landing");
+  const rampPoint = new T.Vector3();
+  for (let i = 0; i <= 12; i++) {
+    rampPoint.copy(rampOrigin).lerp(rampEnd, i / 12);
+    block(scene, rampPoint.x, rampPoint.y - .036, rampPoint.z, .83, .073, .147, i % 2 ? 0xc79c70 : 0xe1bc86);
+  }
 
   function modelPerson({ shirt, skin, pants, hair, pack, size = 1 }) {
     const root = new T.Group();
@@ -446,5 +453,8 @@ function createWalk({ T, scene, add, block, orb, cylinder, coast, outerIslet }) 
 
   travel(0, 0, true, 0);
   paintMiniMap();
-  return { position, travel, goTo, previewTo, clearPreview, directionOn, directionOff, step, tap, stop, returnToDock };
+  return {
+    position, travel, goTo, previewTo, clearPreview, directionOn, directionOff, step, tap, stop, returnToDock,
+    showTraveler(value) { player.root.visible = value; },
+  };
 }

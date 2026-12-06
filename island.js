@@ -13,6 +13,8 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
 
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-10, 10, 10, -10, .1, 180);
+  const eyeCamera = new T.PerspectiveCamera(68, 1, .045, 170);
+  const eyeTarget = new T.Vector3();
   const hemi = new T.HemisphereLight(0xdafcff, 0x749269, 2.05);
   const sunlight = new T.DirectionalLight(0xffe7c3, 2.3);
   sunlight.position.set(-12, 21, 16);
@@ -23,6 +25,42 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
   shadow.normalBias = .03;
   shadow.bias = -.0002;
   scene.add(hemi, sunlight);
+
+  const skyColors = {
+    zenith: { value: new T.Color("#58b5e2") },
+    horizon: { value: new T.Color("#c3f3ef") },
+    cloud: { value: new T.Color("#f6ffef") },
+  };
+  const sky = new T.Mesh(new T.SphereGeometry(92, 28, 18), new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    uniforms: skyColors,
+    vertexShader: `
+      varying vec3 direction;
+      void main() {
+        direction = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 zenith;
+      uniform vec3 horizon;
+      uniform vec3 cloud;
+      varying vec3 direction;
+      void main() {
+        vec3 dir = normalize(direction);
+        vec3 color = mix(horizon, zenith, smoothstep(-.07, .59, dir.y));
+        float texture = sin(dir.x * 12. + dir.y * 28. + sin(dir.z * 19.) * .8)
+          + .52 * sin(dir.z * 23. - dir.x * 10. + dir.y * 46.)
+          + .37 * sin(dir.x * 43. + dir.z * 34. + dir.y * 65.);
+        float band = smoothstep(.12, .20, dir.y) * (1. - smoothstep(.35, .60, dir.y));
+        color = mix(color, cloud, smoothstep(.65, 1.39, texture) * band * .63);
+        gl_FragColor = vec4(color, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  sky.renderOrder = -100;
+  scene.add(sky);
 
   const cube = new T.BoxGeometry(1, 1, 1);
   const orb = new T.IcosahedronGeometry(1, 1);
@@ -313,8 +351,8 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
   scene.add(dock);
   for (let i = 0; i < 11; i++) block(dock, 0, .06, i * .15, 1.43, .11, .135, i % 2 ? 0xc39566 : 0xe4b581);
   for (const x of [-.6, .6]) for (const z of [.12, .64, 1.21, 1.56]) block(dock, x, .06, z, .11, .63, .11, 0x947758);
-  block(dock, 0, .62, .25, .85, .055, .57, 0x709d99);
-  for (const x of [-.37, .37]) block(dock, x, .33, .25, .055, .53, .055, 0xb68158);
+  block(dock, -.49, .62, .25, .53, .055, .57, 0x709d99);
+  for (const x of [-.7, -.27]) block(dock, x, .33, .25, .055, .53, .055, 0xb68158);
 
   function ferryModel() {
     const group = new T.Group();
@@ -376,7 +414,12 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
   let isActive = true;
   let isPaused = false;
   let dark = false;
-  let follow = false;
+  let view = "home";
+  let eyePitch = -.045;
+  let wantedEyePitch = eyePitch;
+  let eyeFov = 68;
+  let bob = 0;
+  let stepClock = 0;
   let time = 0;
   let last = 0;
   let frame = 0;
@@ -393,25 +436,40 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     const aspect = width / height;
     const span = Math.max(16.1, 22.7 / aspect);
     Object.assign(camera, { left: -span * aspect / 2, right: span * aspect / 2, top: span / 2, bottom: -span / 2 });
+    eyeCamera.aspect = aspect;
     renderer.setSize(width, height, false);
     draw();
   }
 
   function draw() {
     if (!width || !height) return;
+    const first = view === "first";
+    const activeCamera = first ? eyeCamera : camera;
     const radius = 31;
-    camera.position.set(
-      target.x + Math.sin(yaw) * Math.cos(pitch) * radius,
-      target.y + Math.sin(pitch) * radius,
-      target.z + Math.cos(yaw) * Math.cos(pitch) * radius,
-    );
-    camera.lookAt(target);
-    camera.zoom = zoom;
-    camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    if (first) {
+      eyeCamera.position.copy(walker.position);
+      eyeCamera.position.y += .72 + bob;
+      eyeTarget.copy(eyeCamera.position);
+      eyeTarget.x -= Math.sin(yaw) * Math.cos(eyePitch);
+      eyeTarget.z -= Math.cos(yaw) * Math.cos(eyePitch);
+      eyeTarget.y += Math.sin(eyePitch);
+      eyeCamera.lookAt(eyeTarget);
+      eyeCamera.fov = eyeFov;
+    } else {
+      camera.position.set(
+        target.x + Math.sin(yaw) * Math.cos(pitch) * radius,
+        target.y + Math.sin(pitch) * radius,
+        target.z + Math.cos(yaw) * Math.cos(pitch) * radius,
+      );
+      camera.lookAt(target);
+      camera.zoom = zoom;
+    }
+    activeCamera.updateProjectionMatrix();
+    renderer.render(scene, activeCamera);
     for (const { pin, position } of vectorByPlace) {
-      projected.copy(position).project(camera);
-      const onScreen = Math.abs(projected.x) < .94 && Math.abs(projected.y) < .91 && Math.abs(projected.z) < 1;
+      projected.copy(position).project(activeCamera);
+      const nearEye = !first || position.distanceToSquared(eyeCamera.position) < 95;
+      const onScreen = nearEye && Math.abs(projected.x) < .91 && Math.abs(projected.y) < .87 && Math.abs(projected.z) < 1;
       pin.hidden = !onScreen;
       if (onScreen) {
         pin.style.left = `${(projected.x * .5 + .5) * width}px`;
@@ -420,8 +478,8 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     }
     projected.copy(walker.position);
     projected.y += 1.03;
-    projected.project(camera);
-    playerPin.hidden = Math.abs(projected.x) > .94 || Math.abs(projected.y) > .91 || Math.abs(projected.z) > 1;
+    projected.project(activeCamera);
+    playerPin.hidden = first || Math.abs(projected.x) > .94 || Math.abs(projected.y) > .91 || Math.abs(projected.z) > 1;
     if (!playerPin.hidden) {
       playerPin.style.left = `${(projected.x * .5 + .5) * width}px`;
       playerPin.style.top = `${(.5 - projected.y * .5) * height}px`;
@@ -467,14 +525,20 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     const dt = last ? Math.min((now - last) / 1000, .06) : 1 / 60;
     last = now;
     const pedestrianMoved = walker.travel(dt, yaw, !isPaused, time);
-    if (follow) wantedTarget.copy(walker.position).addScaledVector(T.Object3D.DEFAULT_UP, .36);
+    if (view === "follow") wantedTarget.copy(walker.position).addScaledVector(T.Object3D.DEFAULT_UP, .36);
+    if (pedestrianMoved) stepClock += dt * 11;
+    const desiredBob = pedestrianMoved && !isPaused ? Math.sin(stepClock) * .019 : 0;
+    const bobMoving = Math.abs(bob - desiredBob) > .001;
+    bob += (desiredBob - bob) * Math.min(1, dt * 14);
     const easing = isPaused ? 1 : 1 - Math.exp(-dt * 9);
     const moving = Math.abs(shortestAngle(yaw, wantedYaw)) > .0008 ||
       Math.abs(pitch - wantedPitch) > .0008 || Math.abs(zoom - wantedZoom) > .0008 ||
+      Math.abs(eyePitch - wantedEyePitch) > .0008 ||
       target.distanceToSquared(wantedTarget) > .00001;
     yaw += shortestAngle(yaw, wantedYaw) * easing;
     pitch += (wantedPitch - pitch) * easing;
     zoom += (wantedZoom - zoom) * easing;
+    eyePitch += (wantedEyePitch - eyePitch) * easing;
     target.lerp(wantedTarget, easing);
     if (!isPaused) {
       time += dt;
@@ -493,7 +557,7 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
         crossing = null;
       }
     }
-    if (!isPaused || moving || sailing || pedestrianMoved) {
+    if (!isPaused || moving || sailing || pedestrianMoved || bobMoving) {
       ferryPosition();
       draw();
     }
@@ -524,6 +588,9 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     sunlight.intensity = dark ? .69 : 2.3;
     waterUniforms.deep.value.copy(waveDeep.set(dark ? "#102748" : "#1d7695"));
     waterUniforms.light.value.copy(waveLight.set(dark ? "#306c98" : "#57d5db"));
+    skyColors.zenith.value.set(dark ? "#122547" : "#58b5e2");
+    skyColors.horizon.value.set(dark ? "#345c79" : "#c3f3ef");
+    skyColors.cloud.value.set(dark ? "#42688a" : "#f6ffef");
     reefOuter.material.color.set(dark ? 0x297f93 : 0x46bcca);
     reefInner.material.color.set(dark ? 0x3e9e9e : 0x40d5c8);
     draw();
@@ -531,23 +598,34 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
 
   function action(command) {
     if (command === "home") {
-      follow = false;
+      view = "home";
       wantedYaw = initial.yaw;
       wantedPitch = initial.pitch;
       wantedZoom = initial.zoom;
       wantedTarget.set(0, .12, 0);
     }
     if (command === "follow") {
-      follow = true;
+      view = "follow";
       wantedPitch = .45;
       wantedZoom = 2.02;
     }
+    if (command === "first" && view !== "first") {
+      view = "first";
+      eyePitch = wantedEyePitch = -.045;
+      eyeFov = 68;
+      if (walker.position.z > 5.95) yaw = wantedYaw = .075;
+    }
+    walker.showTraveler(view !== "first");
     if (command === "left") wantedYaw += .32;
     if (command === "right") wantedYaw -= .32;
     if (command === "up") wantedPitch = clamp(wantedPitch + .15, .3, 1.25);
     if (command === "down") wantedPitch = clamp(wantedPitch - .15, .3, 1.25);
-    if (command === "closer") wantedZoom = clamp(wantedZoom * 1.17, .72, 2.34);
-    if (command === "farther") wantedZoom = clamp(wantedZoom / 1.17, .72, 2.34);
+    if (command === "closer" || command === "farther") {
+      const factor = command === "closer" ? 1.17 : 1 / 1.17;
+      if (view === "first") eyeFov = clamp(eyeFov / factor, 48, 84);
+      else wantedZoom = clamp(wantedZoom * factor, .72, 2.34);
+    }
+    draw();
   }
 
   const pointers = new Map();
@@ -557,7 +635,7 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
   const pointer = new T.Vector2();
   const ground = new T.Plane(new T.Vector3(0, 1, 0), -.75);
   const groundHit = new T.Vector3();
-  const keys = { "+": "closer", "=": "closer", "-": "farther", Home: "home" };
+  const keys = { "+": "closer", "=": "closer", "-": "farther" };
 
   function distanceBetweenTouches() {
     const [a, b] = pointers.values();
@@ -567,7 +645,7 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
   sceneElement.addEventListener("pointerdown", event => {
     if (event.target.closest("button") || event.button !== 0) return;
     if (!pointers.size) moved = false;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY });
     sceneElement.setPointerCapture(event.pointerId);
     if (pointers.size === 2) {
       pinch = distanceBetweenTouches();
@@ -585,13 +663,19 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     lastPoint.y = event.clientY;
     if (pointers.size === 2) {
       const distance = distanceBetweenTouches();
-      if (pinch > 0) wantedZoom = clamp(wantedZoom * distance / pinch, .72, 2.34);
+      if (pinch > 0) {
+        if (view === "first") eyeFov = clamp(eyeFov * pinch / distance, 48, 84);
+        else wantedZoom = clamp(wantedZoom * distance / pinch, .72, 2.34);
+        draw();
+      }
       pinch = distance;
       return;
     }
-    if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+    if (Math.hypot(event.clientX - lastPoint.startX, event.clientY - lastPoint.startY) > 5) moved = true;
+    if (!moved) return;
     wantedYaw -= dx * .007;
-    wantedPitch = clamp(wantedPitch + dy * .005, .3, 1.25);
+    if (view === "first") wantedEyePitch = clamp(wantedEyePitch - dy * .005, -.83, .81);
+    else wantedPitch = clamp(wantedPitch + dy * .005, .3, 1.25);
   });
 
   function finishPointer(event) {
@@ -600,7 +684,7 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     if (moved || event.type !== "pointerup" || pointers.size) return;
     const rect = sceneElement.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / width * 2 - 1, 1 - (event.clientY - rect.top) / height * 2);
-    ray.setFromCamera(pointer, camera);
+    ray.setFromCamera(pointer, view === "first" ? eyeCamera : camera);
     const hit = ray.intersectObjects(tourModels, true)[0]?.object;
     let group = hit;
     while (group && !group.userData.place) group = group.parent;
@@ -614,7 +698,13 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
   sceneElement.addEventListener("pointercancel", finishPointer);
   sceneElement.addEventListener("wheel", event => {
     event.preventDefault();
-    wantedZoom = clamp(wantedZoom * Math.exp(-event.deltaY * .0014), .72, 2.34);
+    const factor = Math.exp(-event.deltaY * .0014);
+    if (view === "first") {
+      eyeFov = clamp(eyeFov / factor, 48, 84);
+      draw();
+    } else {
+      wantedZoom = clamp(wantedZoom * factor, .72, 2.34);
+    }
   }, { passive: false });
   sceneElement.addEventListener("keydown", event => {
     const command = keys[event.key];
