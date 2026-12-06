@@ -357,6 +357,8 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     const foam = add(sparkleGroup, orb, 0x9ce9e3, x, -.28, z, .10 + (i % 5) * .12, .009, .038, false);
     foam.rotation.y = -.28;
   }
+  const walker = createWalk({ T, scene, add, block, orb, cylinder, coast, outerIslet });
+  const playerPin = document.getElementById("player-pin");
 
   const initial = { yaw: .37, pitch: .73, zoom: 1.02 };
   let yaw = initial.yaw;
@@ -374,6 +376,7 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
   let isActive = true;
   let isPaused = false;
   let dark = false;
+  let follow = false;
   let time = 0;
   let last = 0;
   let frame = 0;
@@ -415,6 +418,14 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
         pin.style.top = `${(.5 - projected.y * .5) * height}px`;
       }
     }
+    projected.copy(walker.position);
+    projected.y += 1.03;
+    projected.project(camera);
+    playerPin.hidden = Math.abs(projected.x) > .94 || Math.abs(projected.y) > .91 || Math.abs(projected.z) > 1;
+    if (!playerPin.hidden) {
+      playerPin.style.left = `${(projected.x * .5 + .5) * width}px`;
+      playerPin.style.top = `${(.5 - projected.y * .5) * height}px`;
+    }
   }
 
   function clamp(value, min, max) {
@@ -455,6 +466,8 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     if (!isActive) return;
     const dt = last ? Math.min((now - last) / 1000, .06) : 1 / 60;
     last = now;
+    const pedestrianMoved = walker.travel(dt, yaw, !isPaused, time);
+    if (follow) wantedTarget.copy(walker.position).addScaledVector(T.Object3D.DEFAULT_UP, .36);
     const easing = isPaused ? 1 : 1 - Math.exp(-dt * 9);
     const moving = Math.abs(shortestAngle(yaw, wantedYaw)) > .0008 ||
       Math.abs(pitch - wantedPitch) > .0008 || Math.abs(zoom - wantedZoom) > .0008 ||
@@ -480,7 +493,7 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
         crossing = null;
       }
     }
-    if (!isPaused || moving || sailing) {
+    if (!isPaused || moving || sailing || pedestrianMoved) {
       ferryPosition();
       draw();
     }
@@ -518,10 +531,16 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
 
   function action(command) {
     if (command === "home") {
+      follow = false;
       wantedYaw = initial.yaw;
       wantedPitch = initial.pitch;
       wantedZoom = initial.zoom;
       wantedTarget.set(0, .12, 0);
+    }
+    if (command === "follow") {
+      follow = true;
+      wantedPitch = .45;
+      wantedZoom = 2.02;
     }
     if (command === "left") wantedYaw += .32;
     if (command === "right") wantedYaw -= .32;
@@ -531,20 +550,14 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     if (command === "farther") wantedZoom = clamp(wantedZoom / 1.17, .72, 2.34);
   }
 
-  function focus(id) {
-    const attraction = attractions.find(place => place.id === id);
-    if (!attraction) return;
-    const [x, , z] = attraction.position;
-    wantedTarget.set(x * .78, .48, z * .78);
-    wantedZoom = 1.48;
-  }
-
   const pointers = new Map();
   let moved = false;
   let pinch = 0;
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
-  const keys = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", "+": "closer", "=": "closer", "-": "farther", Home: "home" };
+  const ground = new T.Plane(new T.Vector3(0, 1, 0), -.75);
+  const groundHit = new T.Vector3();
+  const keys = { "+": "closer", "=": "closer", "-": "farther", Home: "home" };
 
   function distanceBetweenTouches() {
     const [a, b] = pointers.values();
@@ -591,7 +604,11 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
     const hit = ray.intersectObjects(tourModels, true)[0]?.object;
     let group = hit;
     while (group && !group.userData.place) group = group.parent;
-    if (group?.userData.place) pins.get(group.userData.place).click();
+    if (group?.userData.place) {
+      pins.get(group.userData.place).click();
+    } else if (ray.ray.intersectPlane(ground, groundHit)) {
+      walker.tap(groundHit.x, groundHit.z);
+    }
   }
   sceneElement.addEventListener("pointerup", finishPointer);
   sceneElement.addEventListener("pointercancel", finishPointer);
@@ -610,5 +627,8 @@ function createIsland({ sceneElement, mount, attractions, pins }) {
   ferryPosition();
   resize();
   setActive(true);
-  return { resize, action, focus, sail, setPause, setActive, setNight };
+  return {
+    resize, action, sail, setPause, setActive, setNight, walker,
+    step(key) { walker.step(key, yaw); },
+  };
 }

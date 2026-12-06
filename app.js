@@ -20,6 +20,7 @@ const enterButton = byId("enter");
 const motionButton = byId("motion");
 const notice = byId("arrival");
 const details = byId("details");
+const followButton = byId("follow");
 const timeButtons = [...document.querySelectorAll("[data-time]")];
 const placeButtons = new Map();
 const pins = new Map();
@@ -87,7 +88,7 @@ function closeDetails() {
   selected = null;
   details.hidden = true;
   refreshPlaces();
-  map?.action("home");
+  map?.walker?.clearPreview();
   returnTo?.focus({ preventScroll: true });
 }
 
@@ -107,10 +108,25 @@ function openPlace(place, fromPin) {
   link.href = place.url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
-  details.replaceChildren(top, element("p", place.info), link);
+  const description = element("p", place.info);
+  details.replaceChildren(top, description);
+  if (map?.walker) {
+    const walkButton = element("button", "走到這裡", "route-button");
+    walkButton.type = "button";
+    walkButton.addEventListener("click", () => {
+      if (departing) return;
+      map.walker.goTo(place.id, place.name);
+      if (matchMedia("(max-width: 720px)").matches) {
+        sceneElement.scrollIntoView({ behavior: pause ? "instant" : "smooth", block: "start" });
+      }
+      sceneElement.focus({ preventScroll: true });
+    });
+    details.append(walkButton);
+    map.walker.previewTo(place.id, place.name);
+  }
+  details.append(link);
   details.hidden = false;
   refreshPlaces();
-  map?.focus(place.id);
   if (fromPin && matchMedia("(max-width: 720px)").matches) {
     guideElement.scrollIntoView({ behavior: pause ? "instant" : "smooth", block: "nearest" });
   }
@@ -128,13 +144,15 @@ function fallback() {
   sceneElement.classList.add("fallback");
   byId("map-hint").textContent = "此裝置以插畫地圖呈現，仍可點選所有景點。";
   byId("map-controls").hidden = true;
+  byId("walk-pad").hidden = true;
+  byId("trail-panel").hidden = true;
   for (const place of attractions) {
     const pin = pins.get(place.id);
     pin.style.left = `${place.flat[0]}%`;
     pin.style.top = `${place.flat[1]}%`;
   }
   return {
-    resize() {}, action() {}, focus() {}, setPause() {}, setActive() {},
+    resize() {}, action() {}, setPause() {}, setActive() {},
     setNight(value) {
       sceneElement.style.boxShadow = value ? "inset 0 0 0 100vmax #03183470" : "";
     },
@@ -161,7 +179,8 @@ function enterIsland() {
   map.setPause(pause);
   map.setNight(night);
   map.resize();
-  map.action("home");
+  map.walker?.returnToDock();
+  changeCamera("home");
   map.sail(true);
   window.scrollTo(0, 0);
   byId("world-title").focus({ preventScroll: true });
@@ -171,6 +190,7 @@ function enterIsland() {
 async function exitIsland() {
   if (!entered || departing) return;
   departing = true;
+  map.walker?.stop();
   announce("渡輪離島中");
   await map.sail(false);
   entered = false;
@@ -202,11 +222,76 @@ for (const button of timeButtons) {
 }
 byId("map-controls").addEventListener("click", event => {
   const button = event.target.closest("[data-camera]");
-  if (button) map?.action(button.dataset.camera);
+  if (button) changeCamera(button.dataset.camera);
 });
+
+function changeCamera(command) {
+  if (command === "follow" && followButton.getAttribute("aria-pressed") === "true") command = "home";
+  if (command === "home" || command === "follow") followButton.setAttribute("aria-pressed", String(command === "follow"));
+  map?.action(command);
+}
+
+const directionKeys = {
+  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+  w: "up", a: "left", s: "down", d: "right",
+};
+const heldKeys = new Map();
+const walkPad = byId("walk-pad");
+const padPointers = new Map();
+
+walkPad.addEventListener("pointerdown", event => {
+  const button = event.target.closest("[data-walk]");
+  if (!button || !map?.walker || departing || event.button !== 0) return;
+  const direction = button.dataset.walk;
+  button.setPointerCapture(event.pointerId);
+  padPointers.set(event.pointerId, { direction, when: performance.now() });
+  map.walker.directionOn(direction);
+});
+
+function releasePad(event) {
+  const press = padPointers.get(event.pointerId);
+  if (!press) return;
+  padPointers.delete(event.pointerId);
+  map?.walker?.directionOff(press.direction);
+  if (event.type === "pointerup" && performance.now() - press.when < 175 && !departing) map?.step(press.direction);
+}
+
+walkPad.addEventListener("pointerup", releasePad);
+walkPad.addEventListener("pointercancel", releasePad);
+walkPad.addEventListener("click", event => {
+  const button = event.target.closest("[data-walk]");
+  if (button && event.detail === 0 && !departing) map?.step(button.dataset.walk);
+});
+
+byId("stop-trail").addEventListener("click", () => map?.walker?.stop());
 document.addEventListener("keydown", event => {
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const direction = directionKeys[key];
+  if (direction && entered && !departing && map?.walker && !event.ctrlKey && !event.altKey && !event.metaKey &&
+      !event.target.closest("input, textarea, select, [contenteditable=true]")) {
+    event.preventDefault();
+    if (!event.repeat) {
+      heldKeys.set(key, direction);
+      map.walker.directionOn(direction);
+    }
+    return;
+  }
   if (event.key !== "Escape" || !entered) return;
   if (selected) closeDetails();
   else exitIsland();
+});
+
+document.addEventListener("keyup", event => {
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const direction = heldKeys.get(key);
+  heldKeys.delete(key);
+  if (direction && ![...heldKeys.values()].includes(direction)) map?.walker?.directionOff(direction);
+});
+
+window.addEventListener("blur", () => {
+  for (const direction of heldKeys.values()) map?.walker?.directionOff(direction);
+  for (const press of padPointers.values()) map?.walker?.directionOff(press.direction);
+  heldKeys.clear();
+  padPointers.clear();
 });
 updateMotion();

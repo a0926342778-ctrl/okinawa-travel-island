@@ -69,10 +69,26 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
 .map-pin:hover, .map-pin[aria-pressed="true"] { z-index: 2; color: #062833; background: #d0ffee; border-color: #d0ffee; }
 .map-pin:hover::after, .map-pin[aria-pressed="true"]::after { background: #d0ffee; }
 .pin-dot { width: .54rem; height: .54rem; border-radius: 50%; background: var(--pin-color); }
-.map-caption { position: absolute; bottom: 1rem; left: .9rem; padding: .35rem .55rem; color: #edfafa; background: #062833db; border-radius: .45rem; font-size: .8rem; pointer-events: none; }
-.map-controls { position: absolute; bottom: .7rem; right: .7rem; display: flex; gap: .25rem; align-items: center; }
+.player-pin { position: absolute; z-index: 2; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border: 1px solid #fff0bd; border-radius: 50%; color: #3c260d; background: #ffca64; font-size: .75rem; font-weight: 850; pointer-events: none; box-shadow: 0 2px 5px #19293370; }
+.map-caption { padding: .57rem .75rem; color: #d9eef0; background: #0e3541; font-size: .8rem; line-height: 1.4; min-height: 2.35rem; }
+.map-controls { position: absolute; bottom: 3rem; right: .6rem; display: flex; gap: .25rem; align-items: center; }
 .map-controls button { border-color: #8cc8cd83; font-weight: 700; background: #07313aee; padding: .36rem .56rem; }
+.map-controls button[aria-pressed="true"] { color: #062833; background: var(--aquamarine); border-color: var(--aquamarine); }
+.walk-pad { position: absolute; display: grid; grid-template-columns: repeat(3, 2.55rem); gap: .19rem; bottom: .75rem; left: .7rem; z-index: 3; }
+.walk-pad button { min-height: 41px; border: 1px solid #87c6cc98; border-radius: .45rem; background: #07313aea; font-size: 1.15rem; touch-action: none; user-select: none; }
+.walk-pad button:first-child { grid-column: 2; }
+.walk-pad button:nth-child(2) { grid-column: 1; }
+.walk-pad button:hover, .walk-pad button:active { background: #1f5664; }
 .guide { min-width: 0; border: 1px solid var(--line); border-radius: 1.15rem; background: var(--surface); overflow: clip; }
+.trail-panel { padding: .82rem .85rem .72rem; border-bottom: 1px solid var(--line); }
+.trail-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .25rem .55rem; }
+#trail-position { font-size: .78rem; color: var(--aquamarine); }
+#trail-map { width: 100%; display: block; margin-top: .56rem; border-radius: .6rem; background: #174c60; }
+.trail-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .28rem .55rem; margin-top: .48rem; }
+.trail-footer p { margin: 0; color: #d6ecef; font-size: .82rem; line-height: 1.45; }
+.trail-footer button, .details .route-button { border: 1px solid #6b9a98; background: #0b333d; border-radius: .45rem; padding: .37rem .6rem; font-size: .84rem; min-height: 35px; }
+.details .route-button { display: block; margin: .15rem 0 .65rem; color: #082c32; background: var(--aquamarine); border-color: var(--aquamarine); font-weight: 800; }
+.details .route-button:hover { background: #b6ffea; }
 .guide-top { padding: .9rem .88rem; min-height: 61px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: .35rem; }
 .guide h2 { font-size: 1.15rem; margin: 0; }
 #progress { font-size: .78rem; color: var(--aquamarine); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -94,8 +110,10 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
 .arrival:empty { opacity: 0; }
 body.paused *, body.paused *::before, body.paused *::after { animation-play-state: paused !important; }
 .scene.fallback { background: #073c60 url("okinawa-island.webp") center / cover; }
-.scene.fallback .map-caption { max-width: 80%; }
 @keyframes drift { from { transform: scale(1.02) translateX(0); } to { transform: scale(1.09) translateX(-.65%); } }
+@media (min-width: 721px) and (min-height: 590px) {
+  .scene-wrap { position: sticky; top: .55rem; }
+}
 @media (max-width: 900px) {
   .world-layout { grid-template-columns: minmax(0, 1fr) 254px; }
   .scene { height: 540px; }
@@ -108,6 +126,9 @@ body.paused *, body.paused *::before, body.paused *::after { animation-play-stat
   .port-shade { background: linear-gradient(0deg, #052438fd, #052438d7 18%, #05243815 80%), linear-gradient(90deg,#05243841,transparent); }
   .port-copy { padding-bottom: 4.3rem; }
   .port h1 { font-size: clamp(3.9rem, 14vw, 6rem); }
+  .map-caption { font-size: .75rem; }
+  .walk-pad { grid-template-columns: repeat(3, 2.25rem); left: .48rem; }
+  .walk-pad button { min-height: 37px; }
 }
 @media (max-width: 430px) {
   .brand { font-size: .9rem; gap: .4rem; }
@@ -116,7 +137,9 @@ body.paused *, body.paused *::before, body.paused *::after { animation-play-stat
   .topbar { padding-inline: .65rem; gap: .35rem; }
   .top-actions { gap: .27rem; }
   .top-actions button { padding-inline: .42rem; font-size: .81rem; white-space: nowrap; }
-  .map-caption { bottom: 3.5rem; left: .6rem; font-size: .72rem; }
+  .map-controls { gap: .15rem; right: .45rem; }
+  .map-controls button { min-height: 37px; padding: .25rem .3rem; font-size: .76rem; }
+  .map-controls button:nth-child(-n + 2) { display: none; }
   .map-pin { font-size: .73rem; padding: .22rem .31rem; min-height: 31px; }
 }
 @media (prefers-reduced-motion: reduce) { .port-art { animation: none; } }
